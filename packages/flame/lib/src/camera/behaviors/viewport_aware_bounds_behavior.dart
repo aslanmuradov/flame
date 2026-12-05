@@ -25,10 +25,11 @@ class ViewportAwareBoundsBehavior({
   required var Shape _boundsShape,
   super.key,
 }) extends Component with ParentIsA<Viewfinder> {
-  /// The size of the world region visible through the viewport that the
-  /// current bounds were calculated for.
+  /// The size of the visible world region and the angle used for the current
+  /// circular bounds.
   final Vector2 _visibleWorldSize = Vector2.zero();
   final Vector2 _currentVisibleWorldSize = Vector2.zero();
+  double _viewfinderAngle = 0;
 
   @override
   void onMount() {
@@ -60,11 +61,12 @@ class ViewportAwareBoundsBehavior({
   /// Returns the camera viewport.
   Viewport get viewport => parent.camera.viewport;
 
-  /// Calls [_updateCameraBounds] if the size of the visible world region
-  /// differs from the one that the current bounds were calculated for.
+  /// Updates the bounds when the visible size changes or circular bounds need
+  /// to rotate with the viewfinder.
   void _updateCameraBoundsIfNeeded() {
     _computeVisibleWorldSize(_currentVisibleWorldSize);
-    if (_currentVisibleWorldSize != _visibleWorldSize) {
+    if (_currentVisibleWorldSize != _visibleWorldSize ||
+        (_boundsShape is Circle && parent.angle != _viewfinderAngle)) {
       _updateCameraBounds();
     }
   }
@@ -72,18 +74,18 @@ class ViewportAwareBoundsBehavior({
   /// Triggers an update of the current camera bounds.
   void _updateCameraBounds() {
     _computeVisibleWorldSize(_visibleWorldSize);
+    _viewfinderAngle = parent.angle;
     final boundedBehavior = parent.firstChild<BoundedPositionBehavior>();
     boundedBehavior?.bounds = _calculateViewportAwareBounds();
   }
 
-  /// Computes the size of the axis-aligned box around the world region that
-  /// is visible through the viewport, taking the zoom and angle of the
-  /// viewfinder into account.
+  /// Computes the visible region's size before rotation for circular bounds,
+  /// or the size of its axis-aligned box for other bounds.
   void _computeVisibleWorldSize(Vector2 output) {
     final viewportSize = viewport.virtualSize;
     final zoom = parent.zoom;
     final angle = parent.angle;
-    if (angle == 0) {
+    if (angle == 0 || _boundsShape is Circle) {
       output.setValues(viewportSize.x / zoom, viewportSize.y / zoom);
     } else {
       final cosAngle = cos(angle).abs();
@@ -122,13 +124,12 @@ class ViewportAwareBoundsBehavior({
       // checks, and nearestPoint the nearest point on the four arcs or on
       // the points where they meet.
       final radius = shape.radius;
-      final zoom = parent.zoom;
       return _roundedRectangleRegion(
         center,
-        radius - viewport.virtualSize.x / (2 * zoom),
-        radius - viewport.virtualSize.y / (2 * zoom),
+        radius - _visibleWorldSize.x / 2,
+        radius - _visibleWorldSize.y / 2,
         radius,
-        angle: parent.angle,
+        angle: _viewfinderAngle,
       );
     }
 

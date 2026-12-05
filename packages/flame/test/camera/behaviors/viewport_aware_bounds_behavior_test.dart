@@ -279,6 +279,25 @@ void main() {
       }
     });
 
+    testWithFlameGame(
+      'Circle region updates when the viewfinder angle changes sign',
+      (game) async {
+        final camera = await _fixedResolutionCamera(game, height: 180);
+        final circle = Circle(Vector2(100, -50), 300);
+        camera.viewfinder.angle = pi / 6;
+        await _setBounds(game, camera, circle);
+
+        camera.viewfinder.angle = -pi / 6;
+
+        for (final vertex in (_getBounds(camera)! as Polygon).vertices) {
+          expect(
+            _farthestCornerDistance(camera, circle, vertex),
+            closeTo(300, 1e-3),
+          );
+        }
+      },
+    );
+
     testWithFlameGame('takes the zoom into account', (game) async {
       final camera = await _fixedResolutionCamera(game);
       camera.viewfinder.zoom = 2;
